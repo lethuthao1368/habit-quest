@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Habit Quest">
+<meta name="theme-color" content="#FBF3E8">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>Habit Quest</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#FBF3E8;color:#4A1B0C;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;font-size:16px;line-height:1.45}
+main{max-width:540px;margin:0 auto;padding:20px 16px calc(96px + env(safe-area-inset-bottom))}
+h1{font-size:14px;font-weight:700;letter-spacing:1.5px;color:#993C1D;margin:0 0 14px;text-transform:uppercase}
+.card{background:#fff;border:1px solid #F0DFC9;border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.btn{display:inline-block;background:#D85A30;color:#FAECE7;border:none;border-radius:11px;font-weight:600;font-size:14px;letter-spacing:.5px;padding:13px 16px;cursor:pointer;user-select:none;-webkit-user-select:none;text-align:center;font-family:inherit}
+.btn:active{opacity:.8}
+.btn.dark{background:#712B13}
+.btn.ghost{background:#fff;color:#993C1D;border:1px solid #F5C4B3}
+.btn.red{background:#fff;color:#A32D2D;border:1px solid #F0B9B9}
+.btn.disabled{opacity:.4;pointer-events:none}
+.btn.sm{font-size:13px;padding:9px 12px;border-radius:9px}
+input[type=text],input[type=number],input[type=url]{font-family:inherit;font-size:16px;border:1px solid #E8D5BE;background:#FFFDF9;padding:9px 10px;width:100%;border-radius:9px;color:#4A1B0C;-webkit-appearance:none}
+input:focus{outline:2px solid #F0997B;border-color:#F0997B}
+.muted{color:#A98E76}
+.small{font-size:13px}
+.lbl{font-size:12px;font-weight:700;letter-spacing:1.2px;color:#993C1D;text-transform:uppercase}
+.tag{padding:1px 8px;font-size:12px;font-weight:600;border-radius:6px;white-space:nowrap}
+.tag.once{background:#FAECE7;color:#993C1D}
+.tag.rep{background:#FAEEDA;color:#854F0B}
+.tag.gray{background:#EFEAE2;color:#6B6255}
+.row{display:flex;align-items:center;gap:8px}
+.chk{width:26px;height:26px;min-width:26px;border:2px solid #E9C9AD;border-radius:8px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;cursor:pointer;color:#FAECE7}
+.chk.on{background:#D85A30;border-color:#D85A30}
+.cnt-btn{width:34px;height:34px;min-width:34px;border:1px solid #F5C4B3;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer;background:#fff;color:#993C1D;user-select:none;-webkit-user-select:none}
+.cnt-btn.plus{background:#D85A30;border-color:#D85A30;color:#FAECE7}
+.cnt-btn:active{opacity:.75}
+nav{position:fixed;bottom:0;left:0;right:0;background:#FBF3E8;border-top:1px solid #F0DFC9;display:flex;justify-content:space-around;align-items:center;padding:12px 6px calc(12px + env(safe-area-inset-bottom));z-index:10}
+nav button{background:none;border:none;font-family:inherit;font-weight:700;font-size:12px;letter-spacing:1px;color:#C9A78B;padding:4px 2px 6px;cursor:pointer}
+nav button.on{color:#D85A30;border-bottom:2px solid #D85A30}
+.done-name{text-decoration:line-through;color:#B39B82}
+.bal-num{font-size:46px;font-weight:700;line-height:1.1;margin:4px 0;color:#712B13;font-variant-numeric:tabular-nums}
+.bal-num.neg{color:#A32D2D}
+.bar{display:flex;align-items:flex-end;gap:6px;height:60px}
+.bar span{flex:1;background:#F3C06A;border-radius:5px 5px 0 0}
+.days{display:flex;gap:6px;font-size:12px;color:#B0977E;text-align:center;margin-top:4px}
+.days span{flex:1}
+.seg{display:flex;gap:6px;margin:10px 0 6px}
+.seg button{flex:1;font-family:inherit;font-size:13px;font-weight:600;padding:8px 0;border:1px solid #F5C4B3;border-radius:9px;background:#fff;color:#993C1D;cursor:pointer}
+.seg button.on{background:#D85A30;border-color:#D85A30;color:#FAECE7}
+.flash{animation:fl .4s steps(2) 8}
+@keyframes fl{50%{background:#FAECE7}}
+.aclick{cursor:pointer;font-weight:600}
+</style>
+</head>
+<body>
+<main id="view"></main>
+<nav>
+<button id="nav-today" onclick="showTab('today')">TODAY</button>
+<button id="nav-habits" onclick="showTab('habits')">HABITS</button>
+<button id="nav-history" onclick="showTab('history')">HISTORY</button>
+<button id="nav-settings" onclick="showTab('settings')" aria-label="Settings">&#9881;&#xFE0E;</button>
+</nav>
+<script>
+const LS='habitquest_v1';
+const $=id=>document.getElementById(id);
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function todayStr(d){d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function fmtDur(sec){sec=Math.max(0,Math.round(sec));const h=Math.floor(sec/3600),m=Math.round(sec%3600/60);if(h)return h+'h'+String(m).padStart(2,'0');return m+'m'}
+function fmtClock(sec){const neg=sec<0;sec=Math.abs(Math.floor(sec));const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return (neg?'−':'')+(h?h+':':'')+String(m).padStart(h?2:1,'0')+':'+String(s).padStart(2,'0')}
+
+let S=load();
+function load(){
+ try{const d=JSON.parse(localStorage.getItem(LS));if(d&&d.habits)return d}catch(e){}
+ return {habits:[],log:[],bal:0,upd:Date.now(),set:{url:'',sound:true,last:0,err:false},brk:null}
+}
+function persist(){localStorage.setItem(LS,JSON.stringify(S))}
+function save(push){S.upd=Date.now();persist();if(push!==false)queueSync()}
+
+function findHabit(id){return S.habits.find(x=>x.id===id)}
+function doneToday(h){return S.log.filter(l=>l.habitId===h.id&&l.date===todayStr()&&l.type==='earn')}
+function earn(h){
+ S.log.push({id:uid(),ts:Date.now(),date:todayStr(),type:'earn',habitId:h.id,name:h.name,sec:h.reward*60});
+ S.bal+=h.reward*60;save();renderAll();
+}
+function removeEntry(id){
+ const i=S.log.findIndex(l=>l.id===id);if(i<0)return;
+ const l=S.log[i];S.log.splice(i,1);
+ if(l.type==='earn')S.bal-=l.sec;
+ save();renderAll();
+}
+function toggleOnce(id){const h=findHabit(id);if(!h)return;const e=doneToday(h);if(e.length)removeEntry(e[0].id);else earn(h)}
+function repPlus(id){const h=findHabit(id);if(h)earn(h)}
+function repMinus(id){const h=findHabit(id);if(!h)return;const e=doneToday(h);if(e.length)removeEntry(e[e.length-1].id)}
+
+let showAdj=false;
+function toggleAdj(){showAdj=!showAdj;renderToday();if(showAdj)$('adj-min').focus()}
+function adjust(sign){
+ const v=parseInt($('adj-min').value,10);
+ if(!(v>0&&v<=1440)){alert('Enter minutes between 1 and 1440');return}
+ S.log.push({id:uid(),ts:Date.now(),date:todayStr(),type:'adj',name:'Manual',sec:sign*v*60});
+ S.bal+=sign*v*60;showAdj=false;save();renderAll();
+}
+
+function remaining(){return S.brk?Math.max(0,S.brk.bal0-Math.floor((Date.now()-S.brk.start)/1000)):S.bal}
+function startBreak(){if(S.brk||S.bal<=0)return;S.brk={start:Date.now(),bal0:S.bal};save();renderToday()}
+function stopBreak(auto){
+ if(!S.brk)return;
+ const rem=remaining(),spent=S.brk.bal0-rem;
+ S.bal=rem;S.brk=null;
+ if(spent>0)S.log.push({id:uid(),ts:Date.now(),date:todayStr(),type:'spend',name:'Break',sec:spent});
+ save();renderAll();
+ if(auto){beep();const el=$('bal-card');if(el)el.classList.add('flash')}
+}
+setInterval(function(){
+ if(S.brk){
+  if(remaining()<=0){stopBreak(true)}
+  else{const c=$('clock');if(c)c.textContent=fmtClock(remaining())}
+ }
+},500);
+
+let tab='today',editId=null,formType='once',showForm=false;
+function showTab(t){tab=t;showForm=false;editId=null;showAdj=false;renderAll()}
+function renderAll(){
+ ['today','habits','history','settings'].forEach(t=>{const b=$('nav-'+t);if(b)b.classList.toggle('on',t===tab)});
+ ({today:renderToday,habits:renderHabits,history:renderHistory,settings:renderSettings})[tab]();
+}
+
+function renderToday(){
+ let h='';
+ if(S.brk){
+  h+='<div class="card" id="bal-card" style="text-align:center;padding:22px 14px">'
+   +'<div class="lbl">ON BREAK</div>'
+   +'<div class="bal-num" id="clock" style="font-size:54px">'+fmtClock(remaining())+'</div>'
+   +'<div class="btn dark" onclick="stopBreak()">&#9632; STOP</div></div>';
+ }else{
+  const neg=S.bal<0;
+  h+='<div class="card" id="bal-card" style="padding:16px 14px">'
+   +'<div class="lbl">FREE TIME</div>'
+   +'<div class="bal-num'+(neg?' neg':'')+'">'+fmtClock(S.bal)+'</div>'
+   +'<div class="btn'+(S.bal<=0?' disabled':'')+'" style="display:block" onclick="startBreak()">&#9654; START BREAK</div>'
+   +(neg?'<div class="small" style="color:#A32D2D;margin-top:8px">Balance is negative — earn some back!</div>'
+        :(S.bal===0?'<div class="small muted" style="margin-top:8px">Complete habits to earn free time!</div>':''))
+   +'<div class="small aclick" style="color:#993C1D;margin-top:10px" onclick="toggleAdj()">&#177; Adjust balance manually</div>';
+  if(showAdj){
+   h+='<div class="row" style="margin-top:8px">'
+    +'<input type="number" id="adj-min" placeholder="15" min="1" max="1440" style="width:80px">'
+    +'<span class="small muted">min</span>'
+    +'<span style="flex:1"></span>'
+    +'<div class="btn ghost sm" onclick="adjust(1)">+ ADD</div>'
+    +'<div class="btn ghost sm" onclick="adjust(-1)">&minus; SUBTRACT</div>'
+    +'</div>';
+  }
+  h+='</div>';
+ }
+ h+='<div class="lbl" style="margin:18px 0 8px">TODAY</div>';
+ const act=S.habits.filter(x=>!x.paused);
+ if(!act.length)h+='<div class="card muted">No habits yet. Go to the HABITS tab to add one!</div>';
+ act.forEach(x=>{
+  if(x.type==='once'){
+   const on=doneToday(x).length>0;
+   h+='<div class="card row">'
+    +'<div class="chk'+(on?' on':'')+'" onclick="toggleOnce(\''+x.id+'\')">'+(on?'&#10003;':'')+'</div>'
+    +'<div style="flex:1" class="'+(on?'done-name':'')+'">'+esc(x.name)+'</div>'
+    +'<div style="color:#BA7517;font-weight:600">+'+x.reward+'m</div></div>';
+  }else{
+   const n=doneToday(x).length;
+   h+='<div class="card">'
+    +'<div class="row"><div style="flex:1">'+esc(x.name)+'</div><div style="color:#BA7517;font-weight:600">+'+x.reward+'m each</div></div>'
+    +'<div class="row" style="margin-top:10px">'
+    +'<span class="tag once" style="font-size:15px;padding:2px 10px">&times;'+n+'</span>'
+    +'<span class="small muted">= +'+(n*x.reward)+'m</span>'
+    +'<span style="flex:1"></span>'
+    +'<div class="cnt-btn" onclick="repMinus(\''+x.id+'\')">&minus;</div>'
+    +'<div class="cnt-btn plus" onclick="repPlus(\''+x.id+'\')">+</div>'
+    +'</div></div>';
+  }
+ });
+ $('view').innerHTML=h;
+}
+
+function renderHabits(){
+ let h='<div class="row" style="margin-bottom:14px"><h1 style="margin:0;flex:1">HABITS</h1>'
+  +'<div class="btn sm" onclick="openForm()">+ NEW</div></div>';
+ if(!S.habits.length&&!showForm)h+='<div class="card muted">No habits yet — tap + NEW to create your first one.</div>';
+ S.habits.forEach(x=>{
+  h+='<div class="card"'+(x.paused?' style="background:#F7EFE3;border-style:dashed"':'')+'>'
+   +'<div class="row">'
+   +'<div style="flex:1'+(x.paused?';color:#A98E76':'')+'">'+esc(x.name)+'</div>'
+   +'<span class="small aclick" style="color:#854F0B" onclick="togglePause(\''+x.id+'\')">'+(x.paused?'RESUME':'PAUSE')+'</span>'
+   +'<span class="small aclick" style="color:#993C1D" onclick="openForm(\''+x.id+'\')">EDIT</span>'
+   +'<span class="small aclick" style="color:#A32D2D" onclick="delHabit(\''+x.id+'\')">DELETE</span>'
+   +'</div>'
+   +'<div class="row" style="margin-top:6px">'
+   +'<span class="tag '+(x.type==='once'?'once':'rep')+'">'+(x.type==='once'?'ONCE/DAY':'REPEAT')+'</span>'
+   +(x.paused?'<span class="tag gray">PAUSED</span>':'')
+   +'<span class="small" style="color:#BA7517;font-weight:600">+'+x.reward+'m'+(x.type==='repeat'?' each':'')+'</span>'
+   +'</div></div>';
+ });
+ if(showForm){
+  h+='<div class="card" style="border-color:#F5C4B3">'
+   +'<div class="lbl" style="margin-bottom:10px">'+(editId?'EDIT HABIT':'NEW HABIT')+'</div>'
+   +'<input type="text" id="f-name" placeholder="Habit name…" maxlength="40">'
+   +'<div class="seg">'
+   +'<button class="'+(formType==='once'?'on':'')+'" onclick="setType(\'once\')">ONCE/DAY</button>'
+   +'<button class="'+(formType==='repeat'?'on':'')+'" onclick="setType(\'repeat\')">REPEAT</button>'
+   +'</div>'
+   +'<div class="small muted" style="margin-bottom:10px">'+(formType==='once'?'Check once per day to earn the reward.':'Earn the reward every time you complete it — no daily limit.')+'</div>'
+   +'<div class="row">'
+   +'<span class="small muted">REWARD</span>'
+   +'<input type="number" id="f-min" value="15" min="1" max="480" style="width:76px">'
+   +'<span class="small muted">min'+(formType==='repeat'?' each':'')+'</span>'
+   +'<span style="flex:1"></span>'
+   +'<div class="btn sm" onclick="saveHabit()">SAVE</div>'
+   +'<div class="btn ghost sm" onclick="closeForm()">CANCEL</div>'
+   +'</div></div>';
+ }
+ $('view').innerHTML=h;
+ if(showForm){
+  const e=editId?findHabit(editId):null;
+  if(e){$('f-name').value=e.name;$('f-min').value=e.reward}
+  if(window._keepForm){$('f-name').value=window._keepForm[0];$('f-min').value=window._keepForm[1];window._keepForm=null}
+ }
+}
+function openForm(id){
+ editId=id||null;showForm=true;
+ const e=editId?findHabit(editId):null;
+ formType=e?e.type:'once';
+ renderHabits();
+ if(!e)$('f-name').focus();
+}
+function closeForm(){showForm=false;editId=null;renderHabits()}
+function setType(t){window._keepForm=[$('f-name').value,$('f-min').value];formType=t;renderHabits()}
+function saveHabit(){
+ const name=$('f-name').value.trim();
+ const min=parseInt($('f-min').value,10);
+ if(!name){alert('Enter a habit name first');return}
+ if(!(min>=1&&min<=480)){alert('Reward must be 1–480 minutes');return}
+ if(editId){const e=findHabit(editId);if(e){e.name=name;e.type=formType;e.reward=min}}
+ else S.habits.push({id:uid(),name:name,type:formType,reward:min,paused:false});
+ showForm=false;editId=null;save();renderHabits();
+}
+function togglePause(id){const h=findHabit(id);if(h){h.paused=!h.paused;save();renderHabits()}}
+function delHabit(id){
+ const h=findHabit(id);if(!h)return;
+ if(!confirm('Delete habit "'+h.name+'"? Past check-ins will be kept.'))return;
+ S.habits=S.habits.filter(x=>x.id!==id);save();renderHabits();
+}
+
+function renderHistory(){
+ const now=new Date();const days=[];
+ for(let i=6;i>=0;i--){const d=new Date(now);d.setDate(d.getDate()-i);days.push(todayStr(d))}
+ const inDays=l=>days.indexOf(l.date)>=0;
+ const earn7=S.log.filter(l=>l.type==='earn'&&inDays(l)).reduce((a,l)=>a+l.sec,0);
+ const spend7=S.log.filter(l=>l.type==='spend'&&inDays(l)).reduce((a,l)=>a+l.sec,0);
+ const per=days.map(d=>S.log.filter(l=>l.type==='earn'&&l.date===d).reduce((a,l)=>a+l.sec,0));
+ const mx=Math.max.apply(null,per.concat([1]));
+ const wd=['SU','MO','TU','WE','TH','FR','SA'];
+ let h='<h1>HISTORY</h1>';
+ h+='<div class="row" style="gap:8px;align-items:stretch">'
+  +'<div class="card" style="flex:1;background:#FAEEDA;border-color:#F2DDB4"><div class="small" style="color:#854F0B;font-weight:600">EARNED (7D)</div><div style="font-size:26px;font-weight:700;color:#412402">'+fmtDur(earn7)+'</div></div>'
+  +'<div class="card" style="flex:1;background:#FAECE7;border-color:#F5C4B3"><div class="small" style="color:#993C1D;font-weight:600">SPENT (7D)</div><div style="font-size:26px;font-weight:700;color:#4A1B0C">'+fmtDur(spend7)+'</div></div></div>';
+ h+='<div class="card"><div class="bar">'
+  +per.map((v,i)=>'<span style="height:'+Math.max(8,Math.round(v/mx*100))+'%'+(i===6?';background:#D85A30':'')+'"></span>').join('')
+  +'</div><div class="days">'
+  +days.map(d=>'<span>'+wd[new Date(d+'T12:00:00').getDay()]+'</span>').join('')
+  +'</div></div>';
+ const dates=Array.from(new Set(S.log.map(l=>l.date))).sort().reverse().slice(0,14);
+ if(!dates.length)h+='<div class="card muted">No activity yet — start checking in on the TODAY tab!</div>';
+ dates.forEach(d=>{
+  const es=S.log.filter(l=>l.date===d);
+  const earns={};
+  es.filter(l=>l.type==='earn').forEach(l=>{if(!earns[l.name])earns[l.name]={n:0,sec:0};earns[l.name].n++;earns[l.name].sec+=l.sec});
+  let lines='';
+  Object.keys(earns).forEach(name=>{
+   const v=earns[name];
+   lines+='<div class="row"><span style="flex:1">'+(v.n>1?'&times;'+v.n+' ':'&#10003; ')+esc(name)+'</span><span style="color:#BA7517;font-weight:600">+'+fmtDur(v.sec)+'</span></div>';
+  });
+  es.filter(l=>l.type==='spend').sort((a,b)=>a.ts-b.ts).forEach(l=>{
+   const t=new Date(l.ts);
+   lines+='<div class="row" style="color:#993C1D"><span style="flex:1">&#9656; Break '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0')+'</span><span style="font-weight:600">&minus;'+fmtDur(l.sec)+'</span></div>';
+  });
+  es.filter(l=>l.type==='adj').sort((a,b)=>a.ts-b.ts).forEach(l=>{
+   lines+='<div class="row" style="color:#8C6F5A"><span style="flex:1">&#9998; Manual adjustment</span><span style="font-weight:600">'+(l.sec>=0?'+':'&minus;')+fmtDur(Math.abs(l.sec))+'</span></div>';
+  });
+  h+='<div class="small muted" style="margin:12px 0 4px;font-weight:600">'+d+(d===todayStr()?' — TODAY':'')+'</div><div class="card">'+lines+'</div>';
+ });
+ $('view').innerHTML=h;
+}
+
+function renderSettings(){
+ let h='<h1>SETTINGS</h1>';
+ h+='<div class="lbl" style="margin-bottom:6px">GOOGLE SHEETS SYNC</div>'
+  +'<div class="card">'
+  +'<input type="url" id="s-url" placeholder="Paste Apps Script URL (…/exec)" value="'+esc(S.set.url||'')+'">'
+  +'<div class="row" style="margin-top:10px">'
+  +'<span class="small" id="sync-st">'+syncLabel()+'</span>'
+  +'<span style="flex:1"></span>'
+  +'<div class="btn ghost sm" onclick="saveUrl()">SAVE</div>'
+  +'<div class="btn dark sm" onclick="manualSync()">SYNC NOW</div>'
+  +'</div>'
+  +'<div class="small muted" style="margin-top:8px">See HUONG-DAN.md for how to create the sync URL from a Google Sheet.</div></div>';
+ h+='<div class="lbl" style="margin:16px 0 6px">TIMER</div>'
+  +'<div class="card row"><span style="flex:1">Sound when time is up</span>'
+  +'<div class="chk'+(S.set.sound?' on':'')+'" onclick="S.set.sound=!S.set.sound;save();renderSettings()">'+(S.set.sound?'&#10003;':'')+'</div></div>';
+ h+='<div class="lbl" style="margin:16px 0 6px">DATA</div>'
+  +'<div class="card">'
+  +'<div class="row">'
+  +'<div class="btn ghost sm" style="flex:1" onclick="exportData()">EXPORT</div>'
+  +'<div class="btn ghost sm" style="flex:1" onclick="$(\'imp\').click()">IMPORT</div>'
+  +'</div>'
+  +'<div class="btn red sm" style="display:block;margin-top:10px" onclick="resetAll()">RESET ALL</div>'
+  +'<input type="file" id="imp" accept=".json,application/json" style="display:none" onchange="importData(event)">'
+  +'</div>';
+ $('view').innerHTML=h;
+}
+
+let syncing=false,syncTimer=null;
+function syncLabel(){
+ if(!S.set.url)return 'Sync not set up';
+ if(syncing)return 'Syncing…';
+ if(S.set.err)return '⚠ Sync error — check URL/network';
+ if(S.set.last)return 'Synced '+new Date(S.set.last).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+ return 'Not synced yet';
+}
+function upSt(){const el=$('sync-st');if(el)el.textContent=syncLabel()}
+function saveUrl(){
+ const u=$('s-url').value.trim();
+ if(u&&!/^https:\/\//.test(u)){alert('URL must start with https://');return}
+ S.set.url=u;S.set.err=false;save(false);renderSettings();
+ if(u)pullSync();
+}
+function manualSync(){if(!S.set.url){alert('Paste the Apps Script URL and tap SAVE first');return}pushSync()}
+function queueSync(){if(!S.set.url)return;clearTimeout(syncTimer);syncTimer=setTimeout(pushSync,2000)}
+async function pushSync(){
+ if(!S.set.url)return;
+ syncing=true;upSt();
+ try{
+  const r=await fetch(S.set.url,{method:'POST',body:JSON.stringify({data:S})});
+  if(!r.ok)throw new Error('http '+r.status);
+  S.set.last=Date.now();S.set.err=false;
+ }catch(e){S.set.err=true}
+ syncing=false;persist();upSt();
+}
+async function pullSync(){
+ if(!S.set.url)return;
+ syncing=true;upSt();
+ try{
+  const r=await fetch(S.set.url+'?t='+Date.now());
+  const j=await r.json();
+  if(j&&j.data&&j.data.habits&&(j.data.upd||0)>(S.upd||0)){
+   const keepUrl=S.set.url;
+   S=j.data;
+   if(!S.set)S.set={};
+   S.set.url=keepUrl;
+   if(S.brk===undefined)S.brk=null;
+  }
+  S.set.last=Date.now();S.set.err=false;
+ }catch(e){S.set.err=true}
+ syncing=false;persist();renderAll();
+}
+
+function beep(){
+ if(!S.set.sound)return;
+ try{
+  const a=new (window.AudioContext||window.webkitAudioContext)();
+  [660,880,660,880,1100,1320].forEach((f,i)=>{
+   const o=a.createOscillator(),g=a.createGain();
+   o.type='square';o.frequency.value=f;g.gain.value=.07;
+   o.connect(g);g.connect(a.destination);
+   o.start(a.currentTime+i*.15);o.stop(a.currentTime+i*.15+.13);
+  });
+ }catch(e){}
+}
+
+function exportData(){
+ const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});
+ const u=URL.createObjectURL(b);
+ const el=document.createElement('a');
+ el.href=u;el.download='habit-quest-backup-'+todayStr()+'.json';
+ document.body.appendChild(el);el.click();el.remove();
+ setTimeout(()=>URL.revokeObjectURL(u),2000);
+}
+function importData(ev){
+ const f=ev.target.files[0];if(!f)return;
+ const rd=new FileReader();
+ rd.onload=()=>{
+  try{
+   const d=JSON.parse(rd.result);
+   if(!d||!Array.isArray(d.habits))throw new Error('bad');
+   if(!confirm('Overwrite all current data with this backup?'))return;
+   const keepUrl=S.set.url;
+   S=d;if(!S.set)S.set={};if(!S.set.url)S.set.url=keepUrl;
+   if(S.brk===undefined)S.brk=null;
+   save();renderAll();
+  }catch(e){alert('Invalid backup file')}
+ };
+ rd.readAsText(f);
+ ev.target.value='';
+}
+function resetAll(){
+ if(!confirm('Delete ALL habits, history and free time?'))return;
+ if(!confirm('Are you sure? This cannot be undone!'))return;
+ const keepUrl=S.set.url,keepSound=S.set.sound;
+ S={habits:[],log:[],bal:0,upd:Date.now(),set:{url:keepUrl,sound:keepSound,last:0,err:false},brk:null};
+ save();renderAll();
+}
+
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='hidden'&&S.set.url&&navigator.sendBeacon){
+  try{navigator.sendBeacon(S.set.url,JSON.stringify({data:S}))}catch(e){}
+ }
+ if(document.visibilityState==='visible'){renderAll();if(S.set.url)pullSync()}
+});
+renderAll();
+if(S.set.url)pullSync();
+</script>
+</body>
+</html>
