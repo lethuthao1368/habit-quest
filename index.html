@@ -393,11 +393,13 @@ async function pullSync(){
   const r=await fetch(S.set.url+'?t='+Date.now());
   const j=await r.json();
   if(j&&j.data&&j.data.habits&&(j.data.upd||0)>(S.upd||0)){
-   const keepUrl=S.set.url;
-   S=j.data;
-   if(!S.set)S.set={};
-   S.set.url=keepUrl;
-   if(S.brk===undefined)S.brk=null;
+   const remoteEmpty=!j.data.habits.length&&!(j.data.log||[]).length&&!j.data.bal;
+   const localHas=S.habits.length||S.log.length||S.bal;
+   if(remoteEmpty&&localHas){
+    queueSync();
+   }else{
+    adoptRemote(j.data);
+   }
   }
   S.set.last=Date.now();S.set.err=false;
  }catch(e){S.set.err=true}
