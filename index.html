@@ -78,7 +78,7 @@ function fmtClock(sec){const neg=sec<0;sec=Math.abs(Math.floor(sec));const h=Mat
 let S=load();
 function load(){
  try{const d=JSON.parse(localStorage.getItem(LS));if(d&&d.habits)return d}catch(e){}
- return {habits:[],log:[],bal:0,upd:Date.now(),set:{url:'',sound:true,last:0,err:false},brk:null}
+ return {habits:[],log:[],bal:0,upd:0,set:{url:'',sound:true,last:0,err:false},brk:null}
 }
 function persist(){localStorage.setItem(LS,JSON.stringify(S))}
 function save(push){S.upd=Date.now();persist();if(push!==false)queueSync()}
@@ -104,7 +104,8 @@ function toggleAdj(){showAdj=!showAdj;renderToday();if(showAdj)$('adj-min').focu
 function adjust(sign){
  const v=parseInt($('adj-min').value,10);
  if(!(v>0&&v<=1440)){alert('Enter minutes between 1 and 1440');return}
- S.log.push({id:uid(),ts:Date.now(),date:todayStr(),type:'adj',name:'Manual',sec:sign*v*60});
+ const note=($('adj-note').value||'').trim().slice(0,60);
+ S.log.push({id:uid(),ts:Date.now(),date:todayStr(),type:'adj',name:'Manual',note:note,sec:sign*v*60});
  S.bal+=sign*v*60;showAdj=false;save();renderAll();
 }
 
@@ -149,12 +150,15 @@ function renderToday(){
         :(S.bal===0?'<div class="small muted" style="margin-top:8px">Complete habits to earn free time!</div>':''))
    +'<div class="small aclick" style="color:#993C1D;margin-top:10px" onclick="toggleAdj()">&#177; Adjust balance manually</div>';
   if(showAdj){
-   h+='<div class="row" style="margin-top:8px">'
+   h+='<div style="margin-top:8px">'
+    +'<div class="row">'
     +'<input type="number" id="adj-min" placeholder="15" min="1" max="1440" style="width:80px">'
     +'<span class="small muted">min</span>'
     +'<span style="flex:1"></span>'
     +'<div class="btn ghost sm" onclick="adjust(1)">+ ADD</div>'
     +'<div class="btn ghost sm" onclick="adjust(-1)">&minus; SUBTRACT</div>'
+    +'</div>'
+    +'<input type="text" id="adj-note" placeholder="Note — reason (optional)" maxlength="60" style="margin-top:8px">'
     +'</div>';
   }
   h+='</div>';
@@ -287,7 +291,7 @@ function renderHistory(){
    lines+='<div class="row" style="color:#993C1D"><span style="flex:1">&#9656; Break '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0')+'</span><span style="font-weight:600">&minus;'+fmtDur(l.sec)+'</span></div>';
   });
   es.filter(l=>l.type==='adj').sort((a,b)=>a.ts-b.ts).forEach(l=>{
-   lines+='<div class="row" style="color:#8C6F5A"><span style="flex:1">&#9998; Manual adjustment</span><span style="font-weight:600">'+(l.sec>=0?'+':'&minus;')+fmtDur(Math.abs(l.sec))+'</span></div>';
+   lines+='<div class="row" style="color:#8C6F5A"><span style="flex:1">&#9998; '+(l.note?esc(l.note):'Manual adjustment')+'</span><span style="font-weight:600">'+(l.sec>=0?'+':'&minus;')+fmtDur(Math.abs(l.sec))+'</span></div>';
   });
   h+='<div class="small muted" style="margin:12px 0 4px;font-weight:600">'+d+(d===todayStr()?' — TODAY':'')+'</div><div class="card">'+lines+'</div>';
  });
@@ -334,12 +338,46 @@ function saveUrl(){
  const u=$('s-url').value.trim();
  if(u&&!/^https:\/\//.test(u)){alert('URL must start with https://');return}
  S.set.url=u;S.set.err=false;save(false);renderSettings();
- if(u)pullSync();
+ if(u)initialPull();
+}
+function adoptRemote(remote){
+ const keepUrl=S.set.url;
+ S=remote;
+ if(!S.set)S.set={};
+ S.set.url=keepUrl;
+ if(S.brk===undefined)S.brk=null;
+ S.set.err=false;S.set.last=Date.now();
+ persist();
+}
+async function initialPull(){
+ syncing=true;upSt();
+ let remote=null;
+ try{
+  const r=await fetch(S.set.url+'?t='+Date.now());
+  const j=await r.json();
+  if(j&&j.data&&j.data.habits)remote=j.data;
+  S.set.err=false;
+ }catch(e){
+  S.set.err=true;syncing=false;persist();upSt();return;
+ }
+ syncing=false;
+ const localEmpty=!S.habits.length&&!S.log.length&&!S.bal;
+ if(remote){
+  let useRemote=true;
+  if(!localEmpty&&(remote.upd||0)!==(S.upd||0)){
+   useRemote=confirm('The sheet already has data (last updated '+new Date(remote.upd||0).toLocaleString()+').\n\nOK = load the sheet data onto this device (recommended)\nCancel = keep THIS device\'s data and overwrite the sheet');
+  }
+  if(useRemote){adoptRemote(remote)}else{pushSync()}
+ }else if(!localEmpty){
+  pushSync();
+ }
+ S.set.last=Date.now();persist();renderAll();
 }
 function manualSync(){if(!S.set.url){alert('Paste the Apps Script URL and tap SAVE first');return}pushSync()}
 function queueSync(){if(!S.set.url)return;clearTimeout(syncTimer);syncTimer=setTimeout(pushSync,2000)}
 async function pushSync(){
  if(!S.set.url)return;
+ if(!S.habits.length&&!S.log.length&&!S.bal&&!S.set.last){pullSync();return}
  syncing=true;upSt();
  try{
   const r=await fetch(S.set.url,{method:'POST',body:JSON.stringify({data:S})});
@@ -413,7 +451,7 @@ function resetAll(){
 }
 
 document.addEventListener('visibilitychange',()=>{
- if(document.visibilityState==='hidden'&&S.set.url&&navigator.sendBeacon){
+ if(document.visibilityState==='hidden'&&S.set.url&&S.set.last&&navigator.sendBeacon){
   try{navigator.sendBeacon(S.set.url,JSON.stringify({data:S}))}catch(e){}
  }
  if(document.visibilityState==='visible'){renderAll();if(S.set.url)pullSync()}
