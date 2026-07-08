@@ -68,6 +68,7 @@ nav button.on{color:#D85A30;border-bottom:2px solid #D85A30}
 </nav>
 <script>
 const LS='habitquest_v1';
+const APP_VER='v4';
 const $=id=>document.getElementById(id);
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function todayStr(d){d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -322,6 +323,7 @@ function renderSettings(){
   +'<div class="btn red sm" style="display:block;margin-top:10px" onclick="resetAll()">RESET ALL</div>'
   +'<input type="file" id="imp" accept=".json,application/json" style="display:none" onchange="importData(event)">'
   +'</div>';
+ h+='<div class="small muted" style="text-align:center;margin-top:18px">Habit Quest '+APP_VER+'</div>';
  $('view').innerHTML=h;
 }
 
@@ -380,8 +382,9 @@ async function pushSync(){
  if(!S.habits.length&&!S.log.length&&!S.bal&&!S.set.last){pullSync();return}
  syncing=true;upSt();
  try{
-  const r=await fetch(S.set.url,{method:'POST',body:JSON.stringify({data:S})});
+  const r=await fetch(S.set.url,{method:'POST',body:JSON.stringify({data:S,force:S.set.wipe===true})});
   if(!r.ok)throw new Error('http '+r.status);
+  if(S.set.wipe)delete S.set.wipe;
   S.set.last=Date.now();S.set.err=false;
  }catch(e){S.set.err=true}
  syncing=false;persist();upSt();
@@ -448,7 +451,7 @@ function resetAll(){
  if(!confirm('Delete ALL habits, history and free time?'))return;
  if(!confirm('Are you sure? This cannot be undone!'))return;
  const keepUrl=S.set.url,keepSound=S.set.sound;
- S={habits:[],log:[],bal:0,upd:Date.now(),set:{url:keepUrl,sound:keepSound,last:0,err:false},brk:null};
+ S={habits:[],log:[],bal:0,upd:Date.now(),set:{url:keepUrl,sound:keepSound,last:Date.now(),err:false,wipe:true},brk:null};
  save();renderAll();
 }
 
